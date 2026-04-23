@@ -47,6 +47,7 @@ export function CollapsibleSection({ title, isOpen, onToggle, children }) {
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={isOpen}
         className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800/50 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors"
       >
         {title}
@@ -59,10 +60,14 @@ export function CollapsibleSection({ title, isOpen, onToggle, children }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
+      {/* CSS grid-rows transition gives a smooth, proportional open/close animation
+          without the sluggishness of a fixed max-height approach. */}
       <div
-        className={`transition-all duration-300 ease-in-out ${isOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'} overflow-hidden`}
+        className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
-        <div className="p-4 space-y-3">{children}</div>
+        <div className="overflow-hidden">
+          <div className="p-4 space-y-3">{children}</div>
+        </div>
       </div>
     </div>
   )
