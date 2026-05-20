@@ -20,24 +20,47 @@ export const DEFAULT_CONTENT_DATA = {
   crypto: { currency: 'bitcoin', address: '', amount: '' },
 }
 
+// Per the WiFi QR spec, \  ;  ,  "  : inside field values must be backslash-escaped.
+function escapeWifi(str) {
+  return String(str).replace(/[\\;,":]/g, '\\$&')
+}
+
+// vCard 3.0 (RFC 2426) requires \  ,  ; and newlines to be backslash-escaped in values.
+function escapeVCard(str) {
+  return String(str)
+    .replace(/\\/g, '\\\\')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;')
+    .replace(/\n/g, '\\n')
+}
+
+// Convert a datetime-local value (YYYY-MM-DDTHH:MM) to iCalendar basic format (YYYYMMDDTHHmmSS).
+function fmtICalDate(dt) {
+  return dt ? dt.replace(/[-:]/g, '') + '00' : ''
+}
+
 export function generateQRString(type, data) {
   switch (type) {
     case 'url':
       return data.url || 'https://example.com'
 
-    case 'wifi':
-      return `WIFI:T:${data.encryption || 'WPA'};S:${data.ssid || ''};P:${data.password || ''};;`
+    case 'wifi': {
+      const enc = data.encryption || 'WPA'
+      const ssid = escapeWifi(data.ssid || '')
+      const pass = escapeWifi(data.password || '')
+      return `WIFI:T:${enc};S:${ssid};P:${pass};;`
+    }
 
     case 'vcard': {
       const lines = [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        `N:${data.lastName || ''};${data.firstName || ''};;;`,
-        `FN:${[data.firstName, data.lastName].filter(Boolean).join(' ') || 'Unknown'}`,
+        `N:${escapeVCard(data.lastName || '')};${escapeVCard(data.firstName || '')};;;`,
+        `FN:${escapeVCard([data.firstName, data.lastName].filter(Boolean).join(' ') || 'Unknown')}`,
       ]
       if (data.phone) lines.push(`TEL:${data.phone}`)
       if (data.email) lines.push(`EMAIL:${data.email}`)
-      if (data.company) lines.push(`ORG:${data.company}`)
+      if (data.company) lines.push(`ORG:${escapeVCard(data.company)}`)
       if (data.website) lines.push(`URL:${data.website}`)
       lines.push('END:VCARD')
       return lines.join('\n')
@@ -60,16 +83,19 @@ export function generateQRString(type, data) {
       return `geo:${data.latitude || '0'},${data.longitude || '0'}`
 
     case 'calendar': {
-      const fmt = (dt) => dt ? dt.replace(/[-:]/g, '').replace('T', 'T') + '00' : ''
       const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//QR Generator//EN',
         'BEGIN:VEVENT',
         `SUMMARY:${data.title || 'Event'}`,
-        `DTSTART:${fmt(data.start)}`,
-        `DTEND:${fmt(data.end)}`,
+        `DTSTART:${fmtICalDate(data.start)}`,
+        `DTEND:${fmtICalDate(data.end)}`,
       ]
       if (data.description) lines.push(`DESCRIPTION:${data.description}`)
       lines.push('END:VEVENT')
-      return lines.join('\n')
+      lines.push('END:VCALENDAR')
+      return lines.join('\r\n')
     }
 
     case 'crypto': {

@@ -7,6 +7,7 @@ import TemplateSelector from './components/TemplateSelector'
 import QRPreview from './components/QRPreview'
 import DownloadButtons from './components/DownloadButtons'
 import BulkImport from './components/BulkImport'
+import ErrorBoundary from './components/ErrorBoundary'
 import { CollapsibleSection } from './components/ui'
 import { DEFAULT_CONTENT_DATA, generateQRString } from './utils/qrContentGenerators'
 
@@ -63,6 +64,7 @@ function App() {
     setStyle((prev) => ({ ...prev, ...templateStyle }))
 
   return (
+    <ErrorBoundary>
     <div className="min-h-screen flex flex-col bg-gray-100 dark:bg-gray-950">
       {/* Header */}
       <header className="border-b border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/80 backdrop-blur-sm sticky top-0 z-20">
@@ -179,6 +181,7 @@ function App() {
         </div>
       </main>
     </div>
+    </ErrorBoundary>
   )
 }
 

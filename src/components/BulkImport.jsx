@@ -11,6 +11,7 @@ export default function BulkImport({ contentType, style, logo }) {
   const [generating, setGenerating] = useState(false)
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const fileRef = useRef(null)
+  const cancelRef = useRef(false)
 
   const expectedFields = getCSVFields(contentType)
 
@@ -41,7 +42,6 @@ export default function BulkImport({ contentType, style, logo }) {
         setError('CSV must include an "identifier" column for filenames.')
         return
       }
-      // Check that at least some content fields are present
       const contentFields = expectedFields.filter((f) => f !== 'identifier')
       const matched = contentFields.filter((f) => h.includes(f))
       if (matched.length === 0) {
@@ -62,16 +62,25 @@ export default function BulkImport({ contentType, style, logo }) {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  const cancelGeneration = () => {
+    cancelRef.current = true
+  }
+
   const generateZip = async () => {
     setGenerating(true)
+    cancelRef.current = false
     setProgress({ done: 0, total: rows.length })
 
     try {
       const zip = new JSZip()
 
       for (let i = 0; i < rows.length; i++) {
+        if (cancelRef.current) {
+          setError('Generation cancelled.')
+          break
+        }
+
         const row = rows[i]
-        // Build content data from CSV row (exclude identifier)
         const contentData = {}
         for (const field of expectedFields) {
           if (field === 'identifier') continue
@@ -85,19 +94,25 @@ export default function BulkImport({ contentType, style, logo }) {
           zip.file(`${filename}.png`, blob)
         }
         setProgress({ done: i + 1, total: rows.length })
+
+        // Yield to the browser between iterations so the UI stays responsive.
+        await new Promise((r) => requestAnimationFrame(r))
       }
 
-      const zipBlob = await zip.generateAsync({ type: 'blob' })
-      const url = URL.createObjectURL(zipBlob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `qr-${contentType}-bulk.zip`
-      a.click()
-      URL.revokeObjectURL(url)
+      if (!cancelRef.current) {
+        const zipBlob = await zip.generateAsync({ type: 'blob' })
+        const url = URL.createObjectURL(zipBlob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `qr-${contentType}-bulk.zip`
+        a.click()
+        URL.revokeObjectURL(url)
+      }
     } catch (err) {
       setError(`Generation failed: ${err.message}`)
     } finally {
       setGenerating(false)
+      cancelRef.current = false
     }
   }
 
@@ -174,15 +189,24 @@ export default function BulkImport({ contentType, style, logo }) {
               className="px-4 py-2 text-sm font-medium rounded-xl bg-indigo-500 text-white hover:bg-indigo-600 shadow-md shadow-indigo-500/20 transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generating
-                ? `Generating ${progress.done}/${progress.total}...`
+                ? `Generating ${progress.done}/${progress.total}…`
                 : `Generate ${rows.length} QR Codes as ZIP`}
             </button>
-            <button
-              onClick={clearImport}
-              className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
-            >
-              Clear
-            </button>
+            {generating ? (
+              <button
+                onClick={cancelGeneration}
+                className="px-3 py-2 text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
+              >
+                Cancel
+              </button>
+            ) : (
+              <button
+                onClick={clearImport}
+                className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </>
       )}
