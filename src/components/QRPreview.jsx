@@ -1,78 +1,30 @@
 import { useEffect, useRef } from 'react'
 import QRCodeStyling from 'qr-code-styling'
+import { buildQROptions } from '../utils/qrExport'
 
-export default function QRPreview({ qrData, style, logo, qrRef }) {
+const PREVIEW_SIZE = 300
+
+export default function QRPreview({ qrData, style, logo, warnings = [] }) {
   const containerRef = useRef(null)
   const qrInstance = useRef(null)
 
-  // Initialize QR instance once
+  // Initialize QR instance once and mount it.
   useEffect(() => {
-    qrInstance.current = new QRCodeStyling({
-      width: 300,
-      height: 300,
-      data: 'https://example.com',
-      dotsOptions: { type: 'square', color: '#000000' },
-      backgroundOptions: { color: '#ffffff' },
-      qrOptions: { errorCorrectionLevel: 'H' },
-    })
-    if (containerRef.current) {
-      containerRef.current.innerHTML = ''
-      qrInstance.current.append(containerRef.current)
+    qrInstance.current = new QRCodeStyling(
+      buildQROptions(style, qrData, logo, { size: PREVIEW_SIZE })
+    )
+    const container = containerRef.current
+    if (container) {
+      container.innerHTML = ''
+      qrInstance.current.append(container)
     }
-    qrRef.current = qrInstance.current
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Update QR when data/style/logo changes
+  // Update QR when data/style/logo changes.
   useEffect(() => {
     if (!qrInstance.current) return
-
-    const previewSize = 300
-    const colorOptions =
-      style.colorType === 'gradient'
-        ? {
-            color: undefined,
-            gradient: {
-              type: 'linear',
-              rotation: (style.gradientAngle * Math.PI) / 180,
-              colorStops: [
-                { offset: 0, color: style.gradientColor1 },
-                { offset: 1, color: style.gradientColor2 },
-              ],
-            },
-          }
-        : { color: style.fgColor, gradient: undefined }
-
-    const dotsOptions = { type: style.dotsType, ...colorOptions }
-
-    const imageOptions =
-      logo.image && !logo.hidden
-        ? {
-            image: logo.image,
-            imageOptions: {
-              crossOrigin: 'anonymous',
-              margin: logo.margin,
-              imageSize: logo.size / 100,
-              hideBackgroundDots: true,
-            },
-          }
-        : { image: undefined }
-
-    qrInstance.current.update({
-      width: previewSize,
-      height: previewSize,
-      data: qrData || 'https://example.com',
-      margin: style.margin,
-      dotsOptions,
-      cornersSquareOptions: { type: style.cornersSquareType, ...colorOptions },
-      cornersDotOptions: { type: style.cornersDotType, ...colorOptions },
-      backgroundOptions: style.bgTransparent
-        ? { color: 'transparent' }
-        : { color: style.bgColor },
-      qrOptions: {
-        errorCorrectionLevel: logo.image && !logo.hidden ? 'H' : 'M',
-      },
-      ...imageOptions,
-    })
+    qrInstance.current.update(buildQROptions(style, qrData, logo, { size: PREVIEW_SIZE }))
   }, [qrData, style, logo])
 
   const logoTooBig = logo.image && !logo.hidden && logo.size > 20
@@ -93,6 +45,17 @@ export default function QRPreview({ qrData, style, logo, qrRef }) {
           Logo is large — scan reliability may decrease
         </div>
       )}
+      {warnings.map((w) => (
+        <div
+          key={w}
+          className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-sm bg-amber-50 dark:bg-amber-900/20 px-3 py-1.5 rounded-lg"
+        >
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          {w}
+        </div>
+      ))}
     </div>
   )
 }

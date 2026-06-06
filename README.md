@@ -1,16 +1,60 @@
-# React + Vite
+# QR Code Generator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A fast, privacy-friendly QR code generator that runs entirely in your browser. No data is ever sent to a server.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **8 content types** — URL, WiFi, vCard, email, SMS, geo location, calendar event, and crypto payment (Bitcoin/Ethereum).
+- **Styling** — dot/corner shapes, solid or gradient colors, custom background (incl. transparent), size and margin.
+- **Logo embedding** — drop a logo in the center with adjustable size/margin; error correction is bumped to `H` automatically.
+- **Style templates** — one-click presets (Classic, Minimal, Neon, Pastel, Corporate, Sunset).
+- **Export** — PNG, JPG, SVG, and PDF; plus copy-to-clipboard and native share (where supported).
+- **Bulk generation** — upload a CSV and download a ZIP (PNG/JPG/SVG) or a combined multi-page PDF.
+- **Persistence** — your content, styling, and theme are saved to `localStorage`.
+- **Dark mode** — follows your system preference, toggleable.
 
-## React Compiler
+## Content payload standards
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The generated payloads follow the relevant conventions so codes scan reliably across devices:
 
-## Expanding the ESLint configuration
+- **WiFi** — `WIFI:` strings with `\ ; , : "` properly escaped.
+- **vCard** — vCard 3.0 with CRLF line endings and escaped text fields.
+- **Calendar** — a full `VCALENDAR` wrapper with `VERSION`, `UID`, and `DTSTAMP`.
+- **SMS** — `SMSTO:` format for broad device compatibility.
+- **Crypto** — BIP-21 for Bitcoin; EIP-681 (`value` in wei) for Ethereum.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Getting started
+
+```bash
+npm install
+npm run dev        # start the dev server
+npm run build      # production build to dist/
+npm run preview    # preview the production build
+npm test           # run the unit test suite (Vitest)
+npm run lint       # run ESLint
+```
+
+## Bulk import (CSV)
+
+1. Open the **Bulk Import** section and pick a content type.
+2. Click **Download Sample CSV** to get a correctly-shaped template.
+3. The CSV must include an `identifier` column (used as the filename) plus the fields for that content type.
+4. Upload the file, choose an output format, and generate a ZIP or combined PDF.
+
+## Tech stack
+
+React 19 · Vite · Tailwind CSS · [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) · jsPDF · JSZip
+
+## Project structure
+
+```
+src/
+  components/         UI components (forms, style options, preview, export, bulk)
+  components/content-forms/   per-content-type input forms
+  utils/
+    qrContentGenerators.js    content -> QR payload + validation (unit tested)
+    qrExport.js               QR rendering / export helpers
+    csvHelpers.js             CSV parse/generate (unit tested)
+    templates.js              style presets
+    usePersistedState.js      localStorage-backed state hook
+```

@@ -1,7 +1,7 @@
 import QRCodeStyling from 'qr-code-styling'
 
-export function buildQROptions(style, qrData, logo) {
-  const fullSize = style.size
+export function buildQROptions(style, qrData, logo, { size } = {}) {
+  const fullSize = size ?? style.size
   const colorOptions =
     style.colorType === 'gradient'
       ? {
@@ -47,9 +47,29 @@ export function buildQROptions(style, qrData, logo) {
   }
 }
 
-export async function createQRBlob(style, qrData, logo) {
-  const options = buildQROptions(style, qrData, logo)
-  const qr = new QRCodeStyling(options)
-  await new Promise((r) => setTimeout(r, 150))
-  return qr.getRawData('png')
+// Render the QR to raw image data. getRawData() resolves once the QR (and any
+// logo image) has finished drawing, so no arbitrary timeout is needed.
+export async function createQRRawData(style, qrData, logo, extension = 'png') {
+  const qr = new QRCodeStyling(buildQROptions(style, qrData, logo))
+  return qr.getRawData(extension)
+}
+
+// Backwards-compatible helper used by bulk export (PNG blobs).
+export function createQRBlob(style, qrData, logo) {
+  return createQRRawData(style, qrData, logo, 'png')
+}
+
+// Normalize getRawData output (Blob in browsers) to a Blob.
+export function toBlob(rawData, type) {
+  if (rawData instanceof Blob) return rawData
+  return new Blob([rawData], { type })
+}
+
+export function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
 }

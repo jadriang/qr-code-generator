@@ -20,27 +20,71 @@ export const DEFAULT_CONTENT_DATA = {
   crypto: { currency: 'bitcoin', address: '', amount: '' },
 }
 
+// Escape special characters for the WIFI: payload (per the de-facto MeCard/WIFI spec).
+// Backslash, semicolon, comma, colon and double-quote must be backslash-escaped.
+function escapeWifi(value) {
+  return String(value ?? '').replace(/([\\;,:"])/g, '\\$1')
+}
+
+// Escape a text value for vCard / iCalendar (RFC 6350 / RFC 5545):
+// backslash, semicolon, comma and newlines.
+function escapeICalText(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n')
+}
+
+// Convert a decimal ETH amount string to wei (1e18) using integer string math
+// to avoid floating-point rounding errors.
+function ethToWei(amount) {
+  const trimmed = String(amount ?? '').trim()
+  if (!trimmed || !/^\d*\.?\d*$/.test(trimmed)) return null
+  const [whole = '0', frac = ''] = trimmed.split('.')
+  const fracPadded = (frac + '0'.repeat(18)).slice(0, 18)
+  const wei = `${whole}${fracPadded}`.replace(/^0+(?=\d)/, '')
+  return wei || '0'
+}
+
+// Format a datetime-local value (YYYY-MM-DDTHH:mm) as an iCal local timestamp.
+function formatICalDate(dt) {
+  if (!dt) return ''
+  return dt.replace(/[-:]/g, '').replace('T', 'T') + '00'
+}
+
+function formatICalUTC(date) {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+}
+
 export function generateQRString(type, data) {
   switch (type) {
     case 'url':
       return data.url || 'https://example.com'
 
-    case 'wifi':
-      return `WIFI:T:${data.encryption || 'WPA'};S:${data.ssid || ''};P:${data.password || ''};;`
+    case 'wifi': {
+      const t = data.encryption || 'WPA'
+      const ssid = escapeWifi(data.ssid)
+      if (t === 'nopass') {
+        return `WIFI:T:nopass;S:${ssid};;`
+      }
+      return `WIFI:T:${t};S:${ssid};P:${escapeWifi(data.password)};;`
+    }
 
     case 'vcard': {
+      const esc = escapeICalText
       const lines = [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        `N:${data.lastName || ''};${data.firstName || ''};;;`,
-        `FN:${[data.firstName, data.lastName].filter(Boolean).join(' ') || 'Unknown'}`,
+        `N:${esc(data.lastName)};${esc(data.firstName)};;;`,
+        `FN:${[data.firstName, data.lastName].filter(Boolean).map(esc).join(' ') || 'Unknown'}`,
       ]
-      if (data.phone) lines.push(`TEL:${data.phone}`)
-      if (data.email) lines.push(`EMAIL:${data.email}`)
-      if (data.company) lines.push(`ORG:${data.company}`)
-      if (data.website) lines.push(`URL:${data.website}`)
+      if (data.phone) lines.push(`TEL:${esc(data.phone)}`)
+      if (data.email) lines.push(`EMAIL:${esc(data.email)}`)
+      if (data.company) lines.push(`ORG:${esc(data.company)}`)
+      if (data.website) lines.push(`URL:${esc(data.website)}`)
       lines.push('END:VCARD')
-      return lines.join('\n')
+      return lines.join('\r\n')
     }
 
     case 'email': {
@@ -52,29 +96,44 @@ export function generateQRString(type, data) {
     }
 
     case 'sms': {
-      const body = data.message ? `?body=${encodeURIComponent(data.message)}` : ''
-      return `sms:${data.phone || ''}${body}`
+      // SMSTO: scans more reliably across iOS/Android than sms:?body=
+      const phone = data.phone || ''
+      return data.message ? `SMSTO:${phone}:${data.message}` : `SMSTO:${phone}`
     }
 
     case 'location':
       return `geo:${data.latitude || '0'},${data.longitude || '0'}`
 
     case 'calendar': {
-      const fmt = (dt) => dt ? dt.replace(/[-:]/g, '').replace('T', 'T') + '00' : ''
-      const lines = [
+      const event = [
         'BEGIN:VEVENT',
-        `SUMMARY:${data.title || 'Event'}`,
-        `DTSTART:${fmt(data.start)}`,
-        `DTEND:${fmt(data.end)}`,
+        `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@qr-generator`,
+        `DTSTAMP:${formatICalUTC(new Date())}`,
+        `SUMMARY:${escapeICalText(data.title || 'Event')}`,
+        `DTSTART:${formatICalDate(data.start)}`,
+        `DTEND:${formatICalDate(data.end)}`,
       ]
-      if (data.description) lines.push(`DESCRIPTION:${data.description}`)
-      lines.push('END:VEVENT')
-      return lines.join('\n')
+      if (data.description) event.push(`DESCRIPTION:${escapeICalText(data.description)}`)
+      event.push('END:VEVENT')
+      return [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//QR Generator//EN',
+        ...event,
+        'END:VCALENDAR',
+      ].join('\r\n')
     }
 
     case 'crypto': {
       const currency = data.currency || 'bitcoin'
       const address = data.address || ''
+      if (currency === 'ethereum') {
+        // EIP-681: ethereum:<address>@<chainId>?value=<wei>
+        const wei = data.amount ? ethToWei(data.amount) : null
+        const valuePart = wei ? `?value=${wei}` : ''
+        return `ethereum:${address}@1${valuePart}`
+      }
+      // BIP-21 for bitcoin and similar (amount in whole coins)
       const amount = data.amount ? `?amount=${data.amount}` : ''
       return `${currency}:${address}${amount}`
     }
@@ -82,4 +141,44 @@ export function generateQRString(type, data) {
     default:
       return 'https://example.com'
   }
+}
+
+// Return an array of human-readable warnings for content that will produce a
+// technically-valid-but-useless QR code (empty required fields, malformed URLs).
+export function validateContent(type, data) {
+  const warnings = []
+  switch (type) {
+    case 'url':
+      if (!data.url) {
+        warnings.push('URL is empty')
+      } else if (!/^https?:\/\/.+/i.test(data.url.trim())) {
+        warnings.push('URL should start with http:// or https://')
+      }
+      break
+    case 'wifi':
+      if (!data.ssid) warnings.push('Network name (SSID) is empty')
+      break
+    case 'vcard':
+      if (!data.firstName && !data.lastName) warnings.push('vCard has no name')
+      break
+    case 'email':
+      if (!data.to) warnings.push('Recipient address is empty')
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.to)) warnings.push('Recipient address looks invalid')
+      break
+    case 'sms':
+      if (!data.phone) warnings.push('Phone number is empty')
+      break
+    case 'location':
+      if (!data.latitude || !data.longitude) warnings.push('Latitude/longitude is empty')
+      break
+    case 'calendar':
+      if (!data.start) warnings.push('Event start date is empty')
+      break
+    case 'crypto':
+      if (!data.address) warnings.push('Wallet address is empty')
+      break
+    default:
+      break
+  }
+  return warnings
 }

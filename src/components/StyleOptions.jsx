@@ -80,6 +80,7 @@ export default function StyleOptions({ style, onChange }) {
           <label className="text-sm text-gray-600 dark:text-gray-400">Color</label>
           <input
             type="color"
+            aria-label="Foreground color"
             value={style.fgColor}
             onChange={(e) => update('fgColor', e.target.value)}
             className="w-10 h-8 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
@@ -92,6 +93,7 @@ export default function StyleOptions({ style, onChange }) {
             <label className="text-sm text-gray-600 dark:text-gray-400 w-16">Start</label>
             <input
               type="color"
+              aria-label="Gradient start color"
               value={style.gradientColor1}
               onChange={(e) => update('gradientColor1', e.target.value)}
               className="w-10 h-8 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
@@ -102,6 +104,7 @@ export default function StyleOptions({ style, onChange }) {
             <label className="text-sm text-gray-600 dark:text-gray-400 w-16">End</label>
             <input
               type="color"
+              aria-label="Gradient end color"
               value={style.gradientColor2}
               onChange={(e) => update('gradientColor2', e.target.value)}
               className="w-10 h-8 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
@@ -141,6 +144,7 @@ export default function StyleOptions({ style, onChange }) {
             <>
               <input
                 type="color"
+                aria-label="Background color"
                 value={style.bgColor}
                 onChange={(e) => update('bgColor', e.target.value)}
                 className="w-10 h-8 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"

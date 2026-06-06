@@ -1,8 +1,16 @@
 import { useState, useRef } from 'react'
 import JSZip from 'jszip'
+import { jsPDF } from 'jspdf'
 import { generateQRString } from '../utils/qrContentGenerators'
 import { generateSampleCSV, parseCSV, getCSVFields, sanitizeFilename } from '../utils/csvHelpers'
-import { createQRBlob } from '../utils/qrExport'
+import { createQRRawData, toBlob, blobToDataURL } from '../utils/qrExport'
+
+const FORMAT_MIME = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  svg: 'image/svg+xml',
+}
+const FORMAT_EXT = { png: 'png', jpeg: 'jpg', svg: 'svg' }
 
 export default function BulkImport({ contentType, style, logo }) {
   const [rows, setRows] = useState([])
@@ -10,6 +18,7 @@ export default function BulkImport({ contentType, style, logo }) {
   const [error, setError] = useState('')
   const [generating, setGenerating] = useState(false)
   const [progress, setProgress] = useState({ done: 0, total: 0 })
+  const [format, setFormat] = useState('png')
   const fileRef = useRef(null)
 
   const expectedFields = getCSVFields(contentType)
@@ -62,38 +71,82 @@ export default function BulkImport({ contentType, style, logo }) {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  const rowToQRData = (row) => {
+    const contentData = {}
+    for (const field of expectedFields) {
+      if (field === 'identifier') continue
+      contentData[field] = row[field] ?? ''
+    }
+    return generateQRString(contentType, contentData)
+  }
+
+  const download = (blob, filename) => {
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const generateZip = async () => {
     setGenerating(true)
+    setError('')
     setProgress({ done: 0, total: rows.length })
 
     try {
       const zip = new JSZip()
+      const ext = FORMAT_EXT[format]
 
       for (let i = 0; i < rows.length; i++) {
-        const row = rows[i]
-        // Build content data from CSV row (exclude identifier)
-        const contentData = {}
-        for (const field of expectedFields) {
-          if (field === 'identifier') continue
-          contentData[field] = row[field] ?? ''
-        }
-
-        const qrData = generateQRString(contentType, contentData)
-        const blob = await createQRBlob(style, qrData, logo)
-        if (blob) {
-          const filename = sanitizeFilename(row.identifier || `qr-${i + 1}`)
-          zip.file(`${filename}.png`, blob)
+        const qrData = rowToQRData(rows[i])
+        const raw = await createQRRawData(style, qrData, logo, format)
+        if (raw) {
+          const filename = sanitizeFilename(rows[i].identifier || `qr-${i + 1}`)
+          zip.file(`${filename}.${ext}`, toBlob(raw, FORMAT_MIME[format]))
         }
         setProgress({ done: i + 1, total: rows.length })
       }
 
       const zipBlob = await zip.generateAsync({ type: 'blob' })
-      const url = URL.createObjectURL(zipBlob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `qr-${contentType}-bulk.zip`
-      a.click()
-      URL.revokeObjectURL(url)
+      download(zipBlob, `qr-${contentType}-bulk.zip`)
+    } catch (err) {
+      setError(`Generation failed: ${err.message}`)
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const generatePDF = async () => {
+    setGenerating(true)
+    setError('')
+    setProgress({ done: 0, total: rows.length })
+
+    try {
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      const pageW = pdf.internal.pageSize.getWidth()
+      const pageH = pdf.internal.pageSize.getHeight()
+      const imgSize = Math.min(pageW - 40, 150)
+      const x = (pageW - imgSize) / 2
+
+      for (let i = 0; i < rows.length; i++) {
+        const qrData = rowToQRData(rows[i])
+        const raw = await createQRRawData(style, qrData, logo, 'png')
+        if (raw) {
+          if (i > 0) pdf.addPage()
+          const dataURL = await blobToDataURL(toBlob(raw, 'image/png'))
+          const y = (pageH - imgSize) / 2 - 20
+          pdf.addImage(dataURL, 'PNG', x, y, imgSize, imgSize)
+          pdf.setFontSize(14)
+          pdf.setTextColor(100)
+          pdf.text(sanitizeFilename(rows[i].identifier || `qr-${i + 1}`), pageW / 2, y + imgSize + 15, {
+            align: 'center',
+          })
+        }
+        setProgress({ done: i + 1, total: rows.length })
+      }
+
+      pdf.save(`qr-${contentType}-bulk.pdf`)
     } catch (err) {
       setError(`Generation failed: ${err.message}`)
     } finally {
@@ -167,7 +220,20 @@ export default function BulkImport({ contentType, style, logo }) {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+              Format
+              <select
+                value={format}
+                onChange={(e) => setFormat(e.target.value)}
+                disabled={generating}
+                className="rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-2 py-1.5 text-sm text-gray-900 dark:text-gray-100 disabled:opacity-50"
+              >
+                <option value="png">PNG</option>
+                <option value="jpeg">JPG</option>
+                <option value="svg">SVG</option>
+              </select>
+            </label>
             <button
               onClick={generateZip}
               disabled={generating}
@@ -175,11 +241,19 @@ export default function BulkImport({ contentType, style, logo }) {
             >
               {generating
                 ? `Generating ${progress.done}/${progress.total}...`
-                : `Generate ${rows.length} QR Codes as ZIP`}
+                : `ZIP (${rows.length})`}
+            </button>
+            <button
+              onClick={generatePDF}
+              disabled={generating}
+              className="px-4 py-2 text-sm font-medium rounded-xl border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Combined PDF
             </button>
             <button
               onClick={clearImport}
-              className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+              disabled={generating}
+              className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Clear
             </button>
