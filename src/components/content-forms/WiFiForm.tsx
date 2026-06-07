@@ -1,7 +1,9 @@
 import { Input, Select } from '../ui'
+import type { FormProps, WifiData } from '../../types'
 
-export default function WiFiForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function WiFiForm({ data, onChange }: FormProps<WifiData>) {
+  const update = (field: keyof WifiData, value: string) =>
+    onChange({ ...data, [field]: value } as WifiData)
 
   return (
     <div className="space-y-3">

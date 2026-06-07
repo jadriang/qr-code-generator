@@ -1,4 +1,5 @@
 import { Select } from './ui'
+import type { StyleState } from '../types'
 
 const DOT_STYLES = [
   { value: 'square', label: 'Square' },
@@ -20,8 +21,14 @@ const CORNER_DOT_STYLES = [
   { value: 'dot', label: 'Dot' },
 ]
 
-export default function StyleOptions({ style, onChange }) {
-  const update = (field, value) => onChange({ ...style, [field]: value })
+interface StyleOptionsProps {
+  style: StyleState
+  onChange: (style: StyleState) => void
+}
+
+export default function StyleOptions({ style, onChange }: StyleOptionsProps) {
+  const update = (field: keyof StyleState, value: string | number | boolean) =>
+    onChange({ ...style, [field]: value } as StyleState)
 
   return (
     <div className="space-y-4">

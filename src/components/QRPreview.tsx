@@ -1,12 +1,20 @@
 import { useEffect, useRef } from 'react'
 import QRCodeStyling from 'qr-code-styling'
 import { buildQROptions } from '../utils/qrExport'
+import type { StyleState, LogoState } from '../types'
 
 const PREVIEW_SIZE = 300
 
-export default function QRPreview({ qrData, style, logo, warnings = [] }) {
-  const containerRef = useRef(null)
-  const qrInstance = useRef(null)
+interface QRPreviewProps {
+  qrData: string
+  style: StyleState
+  logo: LogoState
+  warnings?: string[]
+}
+
+export default function QRPreview({ qrData, style, logo, warnings = [] }: QRPreviewProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const qrInstance = useRef<QRCodeStyling | null>(null)
 
   // Initialize QR instance once and mount it.
   useEffect(() => {

@@ -1,7 +1,9 @@
 import { Input } from '../ui'
+import type { FormProps, LocationData } from '../../types'
 
-export default function LocationForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function LocationForm({ data, onChange }: FormProps<LocationData>) {
+  const update = (field: keyof LocationData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

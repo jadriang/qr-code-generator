@@ -1,7 +1,9 @@
 import { Input, TextArea } from '../ui'
+import type { FormProps, EmailData } from '../../types'
 
-export default function EmailForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function EmailForm({ data, onChange }: FormProps<EmailData>) {
+  const update = (field: keyof EmailData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

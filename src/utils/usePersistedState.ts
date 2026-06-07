@@ -1,9 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 
 // useState that mirrors its value to localStorage under `key`.
 // Falls back to `defaultValue` when nothing is stored or storage is unavailable.
-export function usePersistedState(key, defaultValue) {
-  const [value, setValue] = useState(() => {
+export function usePersistedState<T>(
+  key: string,
+  defaultValue: T
+): [T, Dispatch<SetStateAction<T>>] {
+  const [value, setValue] = useState<T>(() => {
     try {
       const stored = localStorage.getItem(key)
       return stored !== null ? JSON.parse(stored) : defaultValue

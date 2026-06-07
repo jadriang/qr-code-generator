@@ -1,7 +1,9 @@
 import { Input } from '../ui'
+import type { FormProps, VCardData } from '../../types'
 
-export default function VCardForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function VCardForm({ data, onChange }: FormProps<VCardData>) {
+  const update = (field: keyof VCardData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

@@ -1,6 +1,12 @@
 import { CONTENT_TYPES } from '../utils/qrContentGenerators'
+import type { ContentType } from '../types'
 
-export default function ContentTypeSelector({ selected, onSelect }) {
+interface ContentTypeSelectorProps {
+  selected: ContentType
+  onSelect: (id: ContentType) => void
+}
+
+export default function ContentTypeSelector({ selected, onSelect }: ContentTypeSelectorProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {CONTENT_TYPES.map((type) => (

@@ -31,6 +31,7 @@ npm run dev        # start the dev server
 npm run build      # production build to dist/
 npm run preview    # preview the production build
 npm test           # run the unit test suite (Vitest)
+npm run typecheck  # type-check with tsc
 npm run lint       # run ESLint
 ```
 
@@ -43,7 +44,7 @@ npm run lint       # run ESLint
 
 ## Tech stack
 
-React 19 · Vite · Tailwind CSS · [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) · jsPDF · JSZip
+React 19 · TypeScript · Vite · Tailwind CSS · [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) · jsPDF · JSZip
 
 ## Project structure
 
@@ -51,10 +52,11 @@ React 19 · Vite · Tailwind CSS · [`qr-code-styling`](https://github.com/kozak
 src/
   components/         UI components (forms, style options, preview, export, bulk)
   components/content-forms/   per-content-type input forms
+  types.ts             shared TypeScript types
   utils/
-    qrContentGenerators.js    content -> QR payload + validation (unit tested)
-    qrExport.js               QR rendering / export helpers
-    csvHelpers.js             CSV parse/generate (unit tested)
-    templates.js              style presets
-    usePersistedState.js      localStorage-backed state hook
+    qrContentGenerators.ts    content -> QR payload + validation (unit tested)
+    qrExport.ts               QR rendering / export helpers
+    csvHelpers.ts             CSV parse/generate (unit tested)
+    templates.ts              style presets
+    usePersistedState.ts      localStorage-backed state hook
 ```

@@ -1,13 +1,20 @@
 import { useRef } from 'react'
+import type { ChangeEvent } from 'react'
+import type { LogoState } from '../types'
 
-export default function LogoUpload({ logo, onChange }) {
-  const fileRef = useRef()
+interface LogoUploadProps {
+  logo: LogoState
+  onChange: (logo: LogoState) => void
+}
 
-  const handleFile = (e) => {
+export default function LogoUpload({ logo, onChange }: LogoUploadProps) {
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => onChange({ ...logo, image: reader.result })
+    reader.onload = () => onChange({ ...logo, image: reader.result as string })
     reader.readAsDataURL(file)
   }
 

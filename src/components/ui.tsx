@@ -1,4 +1,31 @@
-export function Input({ label, ...props }) {
+import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes, ReactNode } from 'react'
+
+interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  label: string
+}
+
+interface SelectOption {
+  value: string
+  label: string
+}
+
+interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  label: string
+  options: SelectOption[]
+}
+
+interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string
+}
+
+interface CollapsibleSectionProps {
+  title: string
+  isOpen: boolean
+  onToggle: () => void
+  children: ReactNode
+}
+
+export function Input({ label, ...props }: InputProps) {
   return (
     <label className="block">
       <span className="text-sm font-medium text-gray-600 dark:text-gray-400">{label}</span>
@@ -10,7 +37,7 @@ export function Input({ label, ...props }) {
   )
 }
 
-export function Select({ label, options, ...props }) {
+export function Select({ label, options, ...props }: SelectProps) {
   return (
     <label className="block">
       <span className="text-sm font-medium text-gray-600 dark:text-gray-400">{label}</span>
@@ -28,7 +55,7 @@ export function Select({ label, options, ...props }) {
   )
 }
 
-export function TextArea({ label, ...props }) {
+export function TextArea({ label, ...props }: TextAreaProps) {
   return (
     <label className="block">
       <span className="text-sm font-medium text-gray-600 dark:text-gray-400">{label}</span>
@@ -41,7 +68,7 @@ export function TextArea({ label, ...props }) {
   )
 }
 
-export function CollapsibleSection({ title, isOpen, onToggle, children }) {
+export function CollapsibleSection({ title, isOpen, onToggle, children }: CollapsibleSectionProps) {
   return (
     <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50 dark:bg-gray-900">
       <button

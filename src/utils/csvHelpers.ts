@@ -1,13 +1,16 @@
 import { DEFAULT_CONTENT_DATA } from './qrContentGenerators'
+import type { ContentType } from '../types'
+
+export type CSVRow = Record<string, string>
 
 // CSV fields per content type (identifier is always first)
-export function getCSVFields(contentType) {
+export function getCSVFields(contentType: ContentType): string[] {
   const dataFields = Object.keys(DEFAULT_CONTENT_DATA[contentType] || {})
   return ['identifier', ...dataFields]
 }
 
 // Sample rows for the downloadable template
-const SAMPLE_ROWS = {
+const SAMPLE_ROWS: Record<ContentType, CSVRow[]> = {
   url: [
     { identifier: 'my-website', url: 'https://example.com' },
     { identifier: 'blog', url: 'https://blog.example.com' },
@@ -43,7 +46,7 @@ const SAMPLE_ROWS = {
   ],
 }
 
-function escapeCSVField(value) {
+function escapeCSVField(value: string): string {
   const str = String(value ?? '')
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`
@@ -51,7 +54,7 @@ function escapeCSVField(value) {
   return str
 }
 
-export function generateSampleCSV(contentType) {
+export function generateSampleCSV(contentType: ContentType): string {
   const fields = getCSVFields(contentType)
   const rows = SAMPLE_ROWS[contentType] || []
   const header = fields.join(',')
@@ -61,12 +64,12 @@ export function generateSampleCSV(contentType) {
   return [header, ...dataLines].join('\n')
 }
 
-export function parseCSV(text) {
+export function parseCSV(text: string): { headers: string[]; rows: CSVRow[] } {
   const lines = text.split(/\r?\n/).filter((l) => l.trim())
   if (lines.length < 2) return { headers: [], rows: [] }
 
-  const parseLine = (line) => {
-    const result = []
+  const parseLine = (line: string): string[] => {
+    const result: string[] = []
     let current = ''
     let inQuotes = false
     for (let i = 0; i < line.length; i++) {
@@ -98,7 +101,7 @@ export function parseCSV(text) {
   const headers = parseLine(lines[0]).map((h) => h.trim())
   const rows = lines.slice(1).map((line) => {
     const values = parseLine(line)
-    const obj = {}
+    const obj: CSVRow = {}
     headers.forEach((h, i) => {
       obj[h] = (values[i] ?? '').trim()
     })
@@ -108,7 +111,7 @@ export function parseCSV(text) {
   return { headers, rows }
 }
 
-export function sanitizeFilename(name) {
+export function sanitizeFilename(name: string): string {
   return String(name || 'qr')
     .replace(/[^a-zA-Z0-9_\-. ]/g, '')
     .replace(/\s+/g, '_')

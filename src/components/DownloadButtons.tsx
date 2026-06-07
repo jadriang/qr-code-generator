@@ -1,19 +1,22 @@
 import { useState } from 'react'
 import { jsPDF } from 'jspdf'
 import { createQRRawData, toBlob, blobToDataURL } from '../utils/qrExport'
+import type { ContentType, StyleState, LogoState } from '../types'
 
-function getFilename(contentType) {
+type ImageExt = 'png' | 'jpeg' | 'svg'
+
+function getFilename(contentType: ContentType): string {
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
   return `qr-${contentType}-${ts}`
 }
 
-const MIME = {
+const MIME: Record<ImageExt, string> = {
   png: 'image/png',
   jpeg: 'image/jpeg',
   svg: 'image/svg+xml',
 }
 
-function saveBlob(blob, filename) {
+function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -22,7 +25,14 @@ function saveBlob(blob, filename) {
   URL.revokeObjectURL(url)
 }
 
-export default function DownloadButtons({ contentType, style, qrData, logo }) {
+interface DownloadButtonsProps {
+  contentType: ContentType
+  style: StyleState
+  qrData: string
+  logo: LogoState
+}
+
+export default function DownloadButtons({ contentType, style, qrData, logo }: DownloadButtonsProps) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
@@ -30,25 +40,25 @@ export default function DownloadButtons({ contentType, style, qrData, logo }) {
   const canShare =
     typeof navigator !== 'undefined' && typeof navigator.canShare === 'function'
 
-  const run = async (key, fn) => {
+  const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key)
     setError('')
     try {
       await fn()
     } catch (err) {
-      setError(err?.message || 'Export failed')
+      setError(err instanceof Error ? err.message : 'Export failed')
     } finally {
       setBusy('')
     }
   }
 
-  const getBlob = async (extension) => {
+  const getBlob = async (extension: ImageExt) => {
     const raw = await createQRRawData(style, qrData, logo, extension)
     if (!raw) throw new Error('Could not render QR code')
     return toBlob(raw, MIME[extension])
   }
 
-  const downloadImage = (extension) =>
+  const downloadImage = (extension: ImageExt) =>
     run(extension, async () => {
       const blob = await getBlob(extension)
       saveBlob(blob, `${getFilename(contentType)}.${extension === 'jpeg' ? 'jpg' : extension}`)
@@ -94,7 +104,7 @@ export default function DownloadButtons({ contentType, style, qrData, logo }) {
       await navigator.share({ files: [file], title: 'QR Code' })
     })
 
-  const label = (key, text) => (busy === key ? 'Working…' : text)
+  const label = (key: string, text: string) => (busy === key ? 'Working…' : text)
 
   return (
     <div className="space-y-2">

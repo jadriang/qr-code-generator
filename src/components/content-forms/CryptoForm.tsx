@@ -1,7 +1,9 @@
 import { Input, Select } from '../ui'
+import type { FormProps, CryptoData } from '../../types'
 
-export default function CryptoForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function CryptoForm({ data, onChange }: FormProps<CryptoData>) {
+  const update = (field: keyof CryptoData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

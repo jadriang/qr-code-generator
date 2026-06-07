@@ -1,4 +1,13 @@
-export const TEMPLATES = [
+import type { StyleState } from '../types'
+
+export interface Template {
+  id: string
+  name: string
+  description: string
+  style: Partial<StyleState>
+}
+
+export const TEMPLATES: Template[] = [
   {
     id: 'classic',
     name: 'Classic',

@@ -1,7 +1,9 @@
 import { Input, TextArea } from '../ui'
+import type { FormProps, CalendarData } from '../../types'
 
-export default function CalendarForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function CalendarForm({ data, onChange }: FormProps<CalendarData>) {
+  const update = (field: keyof CalendarData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

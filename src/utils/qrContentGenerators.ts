@@ -1,4 +1,18 @@
-export const CONTENT_TYPES = [
+import type {
+  ContentType,
+  ContentDataMap,
+  AnyContentData,
+  UrlData,
+  WifiData,
+  VCardData,
+  EmailData,
+  SmsData,
+  LocationData,
+  CalendarData,
+  CryptoData,
+} from '../types'
+
+export const CONTENT_TYPES: { id: ContentType; label: string; icon: string }[] = [
   { id: 'url', label: 'URL', icon: '🔗' },
   { id: 'wifi', label: 'WiFi', icon: '📶' },
   { id: 'vcard', label: 'vCard', icon: '👤' },
@@ -9,7 +23,7 @@ export const CONTENT_TYPES = [
   { id: 'crypto', label: 'Crypto', icon: '₿' },
 ]
 
-export const DEFAULT_CONTENT_DATA = {
+export const DEFAULT_CONTENT_DATA: ContentDataMap = {
   url: { url: 'https://example.com' },
   wifi: { ssid: '', password: '', encryption: 'WPA' },
   vcard: { firstName: '', lastName: '', phone: '', email: '', company: '', website: '' },
@@ -22,13 +36,13 @@ export const DEFAULT_CONTENT_DATA = {
 
 // Escape special characters for the WIFI: payload (per the de-facto MeCard/WIFI spec).
 // Backslash, semicolon, comma, colon and double-quote must be backslash-escaped.
-function escapeWifi(value) {
+function escapeWifi(value: string | undefined): string {
   return String(value ?? '').replace(/([\\;,:"])/g, '\\$1')
 }
 
 // Escape a text value for vCard / iCalendar (RFC 6350 / RFC 5545):
 // backslash, semicolon, comma and newlines.
-function escapeICalText(value) {
+function escapeICalText(value: string | undefined): string {
   return String(value ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
@@ -38,7 +52,7 @@ function escapeICalText(value) {
 
 // Convert a decimal ETH amount string to wei (1e18) using integer string math
 // to avoid floating-point rounding errors.
-function ethToWei(amount) {
+function ethToWei(amount: string | undefined): string | null {
   const trimmed = String(amount ?? '').trim()
   if (!trimmed || !/^\d*\.?\d*$/.test(trimmed)) return null
   const [whole = '0', frac = ''] = trimmed.split('.')
@@ -48,72 +62,79 @@ function ethToWei(amount) {
 }
 
 // Format a datetime-local value (YYYY-MM-DDTHH:mm) as an iCal local timestamp.
-function formatICalDate(dt) {
+function formatICalDate(dt: string | undefined): string {
   if (!dt) return ''
   return dt.replace(/[-:]/g, '').replace('T', 'T') + '00'
 }
 
-function formatICalUTC(date) {
+function formatICalUTC(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
 
-export function generateQRString(type, data) {
+export function generateQRString(type: ContentType, data: AnyContentData): string {
   switch (type) {
     case 'url':
-      return data.url || 'https://example.com'
+      return (data as UrlData).url || 'https://example.com'
 
     case 'wifi': {
-      const t = data.encryption || 'WPA'
-      const ssid = escapeWifi(data.ssid)
+      const d = data as WifiData
+      const t = d.encryption || 'WPA'
+      const ssid = escapeWifi(d.ssid)
       if (t === 'nopass') {
         return `WIFI:T:nopass;S:${ssid};;`
       }
-      return `WIFI:T:${t};S:${ssid};P:${escapeWifi(data.password)};;`
+      return `WIFI:T:${t};S:${ssid};P:${escapeWifi(d.password)};;`
     }
 
     case 'vcard': {
+      const d = data as VCardData
       const esc = escapeICalText
       const lines = [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        `N:${esc(data.lastName)};${esc(data.firstName)};;;`,
-        `FN:${[data.firstName, data.lastName].filter(Boolean).map(esc).join(' ') || 'Unknown'}`,
+        `N:${esc(d.lastName)};${esc(d.firstName)};;;`,
+        `FN:${[d.firstName, d.lastName].filter(Boolean).map(esc).join(' ') || 'Unknown'}`,
       ]
-      if (data.phone) lines.push(`TEL:${esc(data.phone)}`)
-      if (data.email) lines.push(`EMAIL:${esc(data.email)}`)
-      if (data.company) lines.push(`ORG:${esc(data.company)}`)
-      if (data.website) lines.push(`URL:${esc(data.website)}`)
+      if (d.phone) lines.push(`TEL:${esc(d.phone)}`)
+      if (d.email) lines.push(`EMAIL:${esc(d.email)}`)
+      if (d.company) lines.push(`ORG:${esc(d.company)}`)
+      if (d.website) lines.push(`URL:${esc(d.website)}`)
       lines.push('END:VCARD')
       return lines.join('\r\n')
     }
 
     case 'email': {
-      const params = []
-      if (data.subject) params.push(`subject=${encodeURIComponent(data.subject)}`)
-      if (data.body) params.push(`body=${encodeURIComponent(data.body)}`)
+      const d = data as EmailData
+      const params: string[] = []
+      if (d.subject) params.push(`subject=${encodeURIComponent(d.subject)}`)
+      if (d.body) params.push(`body=${encodeURIComponent(d.body)}`)
       const query = params.length ? `?${params.join('&')}` : ''
-      return `mailto:${data.to || ''}${query}`
+      return `mailto:${d.to || ''}${query}`
     }
 
     case 'sms': {
       // SMSTO: scans more reliably across iOS/Android than sms:?body=
-      const phone = data.phone || ''
-      return data.message ? `SMSTO:${phone}:${data.message}` : `SMSTO:${phone}`
+      const d = data as SmsData
+      const phone = d.phone || ''
+      return d.message ? `SMSTO:${phone}:${d.message}` : `SMSTO:${phone}`
     }
 
-    case 'location':
-      return `geo:${data.latitude || '0'},${data.longitude || '0'}`
+    case 'location': {
+      const d = data as LocationData
+      return `geo:${d.latitude || '0'},${d.longitude || '0'}`
+    }
 
     case 'calendar': {
+      const d = data as CalendarData
       const event = [
         'BEGIN:VEVENT',
         `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@qr-generator`,
         `DTSTAMP:${formatICalUTC(new Date())}`,
-        `SUMMARY:${escapeICalText(data.title || 'Event')}`,
-        `DTSTART:${formatICalDate(data.start)}`,
-        `DTEND:${formatICalDate(data.end)}`,
+        `SUMMARY:${escapeICalText(d.title || 'Event')}`,
+        `DTSTART:${formatICalDate(d.start)}`,
+        `DTEND:${formatICalDate(d.end)}`,
       ]
-      if (data.description) event.push(`DESCRIPTION:${escapeICalText(data.description)}`)
+      if (d.description) event.push(`DESCRIPTION:${escapeICalText(d.description)}`)
       event.push('END:VEVENT')
       return [
         'BEGIN:VCALENDAR',
@@ -125,16 +146,17 @@ export function generateQRString(type, data) {
     }
 
     case 'crypto': {
-      const currency = data.currency || 'bitcoin'
-      const address = data.address || ''
+      const d = data as CryptoData
+      const currency = d.currency || 'bitcoin'
+      const address = d.address || ''
       if (currency === 'ethereum') {
         // EIP-681: ethereum:<address>@<chainId>?value=<wei>
-        const wei = data.amount ? ethToWei(data.amount) : null
+        const wei = d.amount ? ethToWei(d.amount) : null
         const valuePart = wei ? `?value=${wei}` : ''
         return `ethereum:${address}@1${valuePart}`
       }
       // BIP-21 for bitcoin and similar (amount in whole coins)
-      const amount = data.amount ? `?amount=${data.amount}` : ''
+      const amount = d.amount ? `?amount=${d.amount}` : ''
       return `${currency}:${address}${amount}`
     }
 
@@ -145,37 +167,45 @@ export function generateQRString(type, data) {
 
 // Return an array of human-readable warnings for content that will produce a
 // technically-valid-but-useless QR code (empty required fields, malformed URLs).
-export function validateContent(type, data) {
-  const warnings = []
+export function validateContent(type: ContentType, data: AnyContentData): string[] {
+  const warnings: string[] = []
   switch (type) {
-    case 'url':
-      if (!data.url) {
+    case 'url': {
+      const d = data as UrlData
+      if (!d.url) {
         warnings.push('URL is empty')
-      } else if (!/^https?:\/\/.+/i.test(data.url.trim())) {
+      } else if (!/^https?:\/\/.+/i.test(d.url.trim())) {
         warnings.push('URL should start with http:// or https://')
       }
       break
+    }
     case 'wifi':
-      if (!data.ssid) warnings.push('Network name (SSID) is empty')
+      if (!(data as WifiData).ssid) warnings.push('Network name (SSID) is empty')
       break
-    case 'vcard':
-      if (!data.firstName && !data.lastName) warnings.push('vCard has no name')
+    case 'vcard': {
+      const d = data as VCardData
+      if (!d.firstName && !d.lastName) warnings.push('vCard has no name')
       break
-    case 'email':
-      if (!data.to) warnings.push('Recipient address is empty')
-      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.to)) warnings.push('Recipient address looks invalid')
+    }
+    case 'email': {
+      const d = data as EmailData
+      if (!d.to) warnings.push('Recipient address is empty')
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.to)) warnings.push('Recipient address looks invalid')
       break
+    }
     case 'sms':
-      if (!data.phone) warnings.push('Phone number is empty')
+      if (!(data as SmsData).phone) warnings.push('Phone number is empty')
       break
-    case 'location':
-      if (!data.latitude || !data.longitude) warnings.push('Latitude/longitude is empty')
+    case 'location': {
+      const d = data as LocationData
+      if (!d.latitude || !d.longitude) warnings.push('Latitude/longitude is empty')
       break
+    }
     case 'calendar':
-      if (!data.start) warnings.push('Event start date is empty')
+      if (!(data as CalendarData).start) warnings.push('Event start date is empty')
       break
     case 'crypto':
-      if (!data.address) warnings.push('Wallet address is empty')
+      if (!(data as CryptoData).address) warnings.push('Wallet address is empty')
       break
     default:
       break

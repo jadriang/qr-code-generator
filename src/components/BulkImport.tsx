@@ -1,25 +1,36 @@
 import { useState, useRef } from 'react'
+import type { ChangeEvent } from 'react'
 import JSZip from 'jszip'
 import { jsPDF } from 'jspdf'
 import { generateQRString } from '../utils/qrContentGenerators'
 import { generateSampleCSV, parseCSV, getCSVFields, sanitizeFilename } from '../utils/csvHelpers'
+import type { CSVRow } from '../utils/csvHelpers'
 import { createQRRawData, toBlob, blobToDataURL } from '../utils/qrExport'
+import type { ContentType, StyleState, LogoState, AnyContentData } from '../types'
 
-const FORMAT_MIME = {
+type BulkFormat = 'png' | 'jpeg' | 'svg'
+
+const FORMAT_MIME: Record<BulkFormat, string> = {
   png: 'image/png',
   jpeg: 'image/jpeg',
   svg: 'image/svg+xml',
 }
-const FORMAT_EXT = { png: 'png', jpeg: 'jpg', svg: 'svg' }
+const FORMAT_EXT: Record<BulkFormat, string> = { png: 'png', jpeg: 'jpg', svg: 'svg' }
 
-export default function BulkImport({ contentType, style, logo }) {
-  const [rows, setRows] = useState([])
-  const [headers, setHeaders] = useState([])
+interface BulkImportProps {
+  contentType: ContentType
+  style: StyleState
+  logo: LogoState
+}
+
+export default function BulkImport({ contentType, style, logo }: BulkImportProps) {
+  const [rows, setRows] = useState<CSVRow[]>([])
+  const [headers, setHeaders] = useState<string[]>([])
   const [error, setError] = useState('')
   const [generating, setGenerating] = useState(false)
   const [progress, setProgress] = useState({ done: 0, total: 0 })
-  const [format, setFormat] = useState('png')
-  const fileRef = useRef(null)
+  const [format, setFormat] = useState<BulkFormat>('png')
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const expectedFields = getCSVFields(contentType)
 
@@ -34,14 +45,14 @@ export default function BulkImport({ contentType, style, logo }) {
     URL.revokeObjectURL(url)
   }
 
-  const handleFile = (e) => {
+  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     setError('')
 
     const reader = new FileReader()
     reader.onload = (evt) => {
-      const { headers: h, rows: r } = parseCSV(evt.target.result)
+      const { headers: h, rows: r } = parseCSV(evt.target?.result as string)
       if (r.length === 0) {
         setError('CSV has no data rows.')
         return
@@ -71,16 +82,16 @@ export default function BulkImport({ contentType, style, logo }) {
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  const rowToQRData = (row) => {
-    const contentData = {}
+  const rowToQRData = (row: CSVRow) => {
+    const contentData: Record<string, string> = {}
     for (const field of expectedFields) {
       if (field === 'identifier') continue
       contentData[field] = row[field] ?? ''
     }
-    return generateQRString(contentType, contentData)
+    return generateQRString(contentType, contentData as unknown as AnyContentData)
   }
 
-  const download = (blob, filename) => {
+  const download = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -111,7 +122,7 @@ export default function BulkImport({ contentType, style, logo }) {
       const zipBlob = await zip.generateAsync({ type: 'blob' })
       download(zipBlob, `qr-${contentType}-bulk.zip`)
     } catch (err) {
-      setError(`Generation failed: ${err.message}`)
+      setError(`Generation failed: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       setGenerating(false)
     }
@@ -148,7 +159,7 @@ export default function BulkImport({ contentType, style, logo }) {
 
       pdf.save(`qr-${contentType}-bulk.pdf`)
     } catch (err) {
-      setError(`Generation failed: ${err.message}`)
+      setError(`Generation failed: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       setGenerating(false)
     }
@@ -225,7 +236,7 @@ export default function BulkImport({ contentType, style, logo }) {
               Format
               <select
                 value={format}
-                onChange={(e) => setFormat(e.target.value)}
+                onChange={(e) => setFormat(e.target.value as BulkFormat)}
                 disabled={generating}
                 className="rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-2 py-1.5 text-sm text-gray-900 dark:text-gray-100 disabled:opacity-50"
               >

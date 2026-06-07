@@ -1,6 +1,11 @@
 import { TEMPLATES } from '../utils/templates'
+import type { StyleState } from '../types'
 
-export default function TemplateSelector({ onApply }) {
+interface TemplateSelectorProps {
+  onApply: (style: Partial<StyleState>) => void
+}
+
+export default function TemplateSelector({ onApply }: TemplateSelectorProps) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {TEMPLATES.map((t) => (
