@@ -31,6 +31,7 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [format, setFormat] = useState<BulkFormat>('png')
   const fileRef = useRef<HTMLInputElement>(null)
+  const cancelRef = useRef(false)
 
   const expectedFields = getCSVFields(contentType)
 
@@ -82,6 +83,10 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  const cancelGeneration = () => {
+    cancelRef.current = true
+  }
+
   const rowToQRData = (row: CSVRow) => {
     const contentData: Record<string, string> = {}
     for (const field of expectedFields) {
@@ -102,6 +107,7 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
 
   const generateZip = async () => {
     setGenerating(true)
+    cancelRef.current = false
     setError('')
     setProgress({ done: 0, total: rows.length })
 
@@ -110,6 +116,10 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
       const ext = FORMAT_EXT[format]
 
       for (let i = 0; i < rows.length; i++) {
+        if (cancelRef.current) {
+          setError('Generation cancelled.')
+          break
+        }
         const qrData = rowToQRData(rows[i])
         const raw = await createQRRawData(style, qrData, logo, format)
         if (raw) {
@@ -117,19 +127,25 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
           zip.file(`${filename}.${ext}`, toBlob(raw, FORMAT_MIME[format]))
         }
         setProgress({ done: i + 1, total: rows.length })
+        // Yield to the browser between iterations so progress repaints.
+        await new Promise((r) => requestAnimationFrame(r))
       }
 
-      const zipBlob = await zip.generateAsync({ type: 'blob' })
-      download(zipBlob, `qr-${contentType}-bulk.zip`)
+      if (!cancelRef.current) {
+        const zipBlob = await zip.generateAsync({ type: 'blob' })
+        download(zipBlob, `qr-${contentType}-bulk.zip`)
+      }
     } catch (err) {
       setError(`Generation failed: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       setGenerating(false)
+      cancelRef.current = false
     }
   }
 
   const generatePDF = async () => {
     setGenerating(true)
+    cancelRef.current = false
     setError('')
     setProgress({ done: 0, total: rows.length })
 
@@ -139,12 +155,17 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
       const pageH = pdf.internal.pageSize.getHeight()
       const imgSize = Math.min(pageW - 40, 150)
       const x = (pageW - imgSize) / 2
+      let pagesAdded = 0
 
       for (let i = 0; i < rows.length; i++) {
+        if (cancelRef.current) {
+          setError('Generation cancelled.')
+          break
+        }
         const qrData = rowToQRData(rows[i])
         const raw = await createQRRawData(style, qrData, logo, 'png')
         if (raw) {
-          if (i > 0) pdf.addPage()
+          if (pagesAdded > 0) pdf.addPage()
           const dataURL = await blobToDataURL(toBlob(raw, 'image/png'))
           const y = (pageH - imgSize) / 2 - 20
           pdf.addImage(dataURL, 'PNG', x, y, imgSize, imgSize)
@@ -153,15 +174,19 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
           pdf.text(sanitizeFilename(rows[i].identifier || `qr-${i + 1}`), pageW / 2, y + imgSize + 15, {
             align: 'center',
           })
+          pagesAdded++
         }
         setProgress({ done: i + 1, total: rows.length })
+        // Yield to the browser between iterations so progress repaints.
+        await new Promise((r) => requestAnimationFrame(r))
       }
 
-      pdf.save(`qr-${contentType}-bulk.pdf`)
+      if (pagesAdded > 0) pdf.save(`qr-${contentType}-bulk.pdf`)
     } catch (err) {
       setError(`Generation failed: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       setGenerating(false)
+      cancelRef.current = false
     }
   }
 
@@ -251,7 +276,7 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
               className="px-4 py-2 text-sm font-medium rounded-xl bg-indigo-500 text-white hover:bg-indigo-600 shadow-md shadow-indigo-500/20 transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generating
-                ? `Generating ${progress.done}/${progress.total}...`
+                ? `Generating ${progress.done}/${progress.total}…`
                 : `ZIP (${rows.length})`}
             </button>
             <button
@@ -261,13 +286,21 @@ export default function BulkImport({ contentType, style, logo }: BulkImportProps
             >
               Combined PDF
             </button>
-            <button
-              onClick={clearImport}
-              disabled={generating}
-              className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
-            >
-              Clear
-            </button>
+            {generating ? (
+              <button
+                onClick={cancelGeneration}
+                className="px-3 py-2 text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
+              >
+                Cancel
+              </button>
+            ) : (
+              <button
+                onClick={clearImport}
+                className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </>
       )}

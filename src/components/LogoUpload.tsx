@@ -1,6 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { LogoState } from '../types'
+
+const MAX_LOGO_BYTES = 2 * 1024 * 1024 // 2 MB
 
 interface LogoUploadProps {
   logo: LogoState
@@ -9,10 +11,17 @@ interface LogoUploadProps {
 
 export default function LogoUpload({ logo, onChange }: LogoUploadProps) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [sizeError, setSizeError] = useState('')
 
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    setSizeError('')
+    if (file.size > MAX_LOGO_BYTES) {
+      setSizeError(`Image too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 2 MB.`)
+      if (fileRef.current) fileRef.current.value = ''
+      return
+    }
     const reader = new FileReader()
     reader.onload = () => onChange({ ...logo, image: reader.result as string })
     reader.readAsDataURL(file)
@@ -20,6 +29,7 @@ export default function LogoUpload({ logo, onChange }: LogoUploadProps) {
 
   const removeLogo = () => {
     onChange({ ...logo, image: null })
+    setSizeError('')
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -52,6 +62,9 @@ export default function LogoUpload({ logo, onChange }: LogoUploadProps) {
             className="hidden"
           />
         </div>
+        {sizeError && (
+          <p className="mt-1 text-xs text-red-600 dark:text-red-400">{sizeError}</p>
+        )}
         {logo.image && (
           <div className="mt-2 flex items-center gap-2">
             <img src={logo.image} alt="Logo preview" className="w-10 h-10 object-contain rounded border border-gray-200 dark:border-gray-700" />
