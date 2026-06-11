@@ -1,12 +1,19 @@
 import { useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import type { LogoState } from '../types'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024 // 2 MB
 
-export default function LogoUpload({ logo, onChange }) {
-  const fileRef = useRef()
+interface LogoUploadProps {
+  logo: LogoState
+  onChange: (logo: LogoState) => void
+}
+
+export default function LogoUpload({ logo, onChange }: LogoUploadProps) {
+  const fileRef = useRef<HTMLInputElement>(null)
   const [sizeError, setSizeError] = useState('')
 
-  const handleFile = (e) => {
+  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     setSizeError('')
@@ -16,7 +23,7 @@ export default function LogoUpload({ logo, onChange }) {
       return
     }
     const reader = new FileReader()
-    reader.onload = () => onChange({ ...logo, image: reader.result })
+    reader.onload = () => onChange({ ...logo, image: reader.result as string })
     reader.readAsDataURL(file)
   }
 

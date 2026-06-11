@@ -3,24 +3,17 @@ node_modules/
 
 # Build output
 dist/
-build/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-
-# Editor directories
-.vscode/
-.idea/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Vite cache
-.vite/
 
 # Logs
 *.log
 npm-debug.log*
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+
+# Env
+.env
+.env.local
+.env.*.local

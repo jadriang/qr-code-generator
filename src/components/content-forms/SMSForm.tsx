@@ -1,7 +1,9 @@
 import { Input, TextArea } from '../ui'
+import type { FormProps, SmsData } from '../../types'
 
-export default function SMSForm({ data, onChange }) {
-  const update = (field, value) => onChange({ ...data, [field]: value })
+export default function SMSForm({ data, onChange }: FormProps<SmsData>) {
+  const update = (field: keyof SmsData, value: string) =>
+    onChange({ ...data, [field]: value })
 
   return (
     <div className="space-y-3">

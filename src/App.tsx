@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from 'react'
+import { useMemo, useEffect } from 'react'
 import ContentTypeSelector from './components/ContentTypeSelector'
 import ContentForm from './components/ContentForm'
 import StyleOptions from './components/StyleOptions'
@@ -9,9 +9,18 @@ import DownloadButtons from './components/DownloadButtons'
 import BulkImport from './components/BulkImport'
 import ErrorBoundary from './components/ErrorBoundary'
 import { CollapsibleSection } from './components/ui'
-import { DEFAULT_CONTENT_DATA, generateQRString } from './utils/qrContentGenerators'
+import { DEFAULT_CONTENT_DATA, generateQRString, validateContent } from './utils/qrContentGenerators'
+import { usePersistedState } from './utils/usePersistedState'
+import type { ContentType, ContentDataMap, AnyContentData, StyleState, LogoState } from './types'
 
-const DEFAULT_STYLE = {
+interface OpenSections {
+  style: boolean
+  logo: boolean
+  templates: boolean
+  bulk: boolean
+}
+
+const DEFAULT_STYLE: StyleState = {
   dotsType: 'square',
   cornersSquareType: 'square',
   cornersDotType: 'square',
@@ -26,41 +35,45 @@ const DEFAULT_STYLE = {
   margin: 10,
 }
 
-const DEFAULT_LOGO = { image: null, size: 15, margin: 5, hidden: false }
+const DEFAULT_LOGO: LogoState = { image: null, size: 15, margin: 5, hidden: false }
 
 function App() {
-  const [dark, setDark] = useState(() =>
+  const prefersDark =
     typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
-  )
-  const [contentType, setContentType] = useState('url')
-  const [contentDataMap, setContentDataMap] = useState(DEFAULT_CONTENT_DATA)
-  const [style, setStyle] = useState(DEFAULT_STYLE)
-  const [logo, setLogo] = useState(DEFAULT_LOGO)
-  const [openSections, setOpenSections] = useState({
+  const [dark, setDark] = usePersistedState<boolean>('qr.dark', prefersDark)
+  const [contentType, setContentType] = usePersistedState<ContentType>('qr.contentType', 'url')
+  const [contentDataMap, setContentDataMap] = usePersistedState<ContentDataMap>('qr.contentData', DEFAULT_CONTENT_DATA)
+  const [style, setStyle] = usePersistedState<StyleState>('qr.style', DEFAULT_STYLE)
+  const [logo, setLogo] = usePersistedState<LogoState>('qr.logo', DEFAULT_LOGO)
+  const [openSections, setOpenSections] = usePersistedState<OpenSections>('qr.sections', {
     style: true,
     logo: false,
     templates: false,
     bulk: false,
   })
-  const qrRef = useRef(null)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
 
-  const contentData = contentDataMap[contentType]
-  const setContentData = (data) =>
-    setContentDataMap((prev) => ({ ...prev, [contentType]: data }))
+  const contentData = contentDataMap[contentType] ?? DEFAULT_CONTENT_DATA[contentType]
+  const setContentData = (data: AnyContentData) =>
+    setContentDataMap((prev) => ({ ...prev, [contentType]: data }) as ContentDataMap)
 
   const qrData = useMemo(
     () => generateQRString(contentType, contentData),
     [contentType, contentData]
   )
 
-  const toggleSection = (key) =>
+  const warnings = useMemo(
+    () => validateContent(contentType, contentData),
+    [contentType, contentData]
+  )
+
+  const toggleSection = (key: keyof OpenSections) =>
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }))
 
-  const applyTemplate = (templateStyle) =>
+  const applyTemplate = (templateStyle: Partial<StyleState>) =>
     setStyle((prev) => ({ ...prev, ...templateStyle }))
 
   return (
@@ -163,10 +176,9 @@ function App() {
                   qrData={qrData}
                   style={style}
                   logo={logo}
-                  qrRef={qrRef}
+                  warnings={warnings}
                 />
                 <DownloadButtons
-                  qrRef={qrRef}
                   contentType={contentType}
                   style={style}
                   qrData={qrData}

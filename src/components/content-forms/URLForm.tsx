@@ -1,6 +1,7 @@
 import { Input } from '../ui'
+import type { FormProps, UrlData } from '../../types'
 
-export default function URLForm({ data, onChange }) {
+export default function URLForm({ data, onChange }: FormProps<UrlData>) {
   return (
     <Input
       label="Website URL"
